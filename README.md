@@ -1,66 +1,65 @@
-# 🎭 Custom Mask Generator
+# Projet Masque 3D - Créateur Web
 
-> Un projet de création et de personnalisation de masques sur-mesure, de la conception 2D modulaire jusqu'à l'export 3D prêt pour l'impression, propulsé par **Python** et le web.
+> Petit projet de création et de personnalisation de masques en 3D, réalisé par Hugo Birard.
+
+![Version](https://img.shields.io/badge/Version-Beta-blue.svg)
+![Three.js](https://img.shields.io/badge/Three.js-WebGL-black.svg?logo=three.js)
 
 ---
 
 ## 🚀 À propos du projet
 
-Ce projet a pour objectif de proposer une interface interactive de personnalisation de masques. L'utilisateur dispose d'un panneau de contrôle à gauche pour choisir les différentes parties (bouches, yeux, cornes, couleurs) et observe le rendu du masque s'ajuster en temps réel sur la zone de droite.
+Ce projet étudiant est une interface interactive permettant de concevoir des masques en 3D directement dans le navigateur. Il utilise **Three.js** pour la 3D et **HTML/CSS/JS** classique pour l'interface.
 
-L'architecture repose sur une séparation moderne : un back-end en **Python** pour gérer les assets et la logique, et une interface web (HTML/CSS/JS) pour l'interactivité fluide.
+L'idée est de pouvoir choisir différentes parties (cornes, yeux, bouches), de les colorer ou d'y appliquer des images 2D, puis d'exporter le tout en fichier `.stl` pour l'imprimer en 3D !
 
----
-
-## ✨ Fonctionnalités prévues
-
-* **Interface interactive :** Barre de choix modulaire à gauche et prévisualisation visuelle en temps réel à droite.
-* **Personnalisation par zone :** Choix des yeux, de la bouche, des cornes et des teintes/couleurs.
-* **Export & Téléchargement :**
-  * *Version 2D :* Téléchargement de la composition finale sous forme d'image ou de calques vectoriels.
-  * *Version 3D (Objectif final) :* Assemblage et génération de fichiers 3D (`.STL`) optimisés pour l'impression 3D.
+L'utilisateur dispose d'un panneau de contrôle professionnel à gauche pour choisir l'univers de son masque, ses différentes parties (bouches, yeux, cornes, couleurs) et peut même importer ses propres images 2D pour texturer le modèle 3D instantanément.
 
 ---
 
-## 🗺️ Fiche de route (Roadmap)
+## ✨ Fonctionnalités Principales
 
-### Étape 1 : Maquette et Interface (Front-end)
-- [ ] Créer la structure de la page avec un layout en deux colonnes (Panneau de choix à gauche, zone de rendu à droite).
-- [ ] Styliser l'interface (avec Tailwind CSS ou CSS pur) pour un design propre et ergonomique.
-- [ ] Intégrer les premiers éléments visuels (images ou SVG de test pour les yeux, bouches et cornes).
-
-### Étape 2 : Le Cerveau Python (Back-end)
-- [ ] Configurer un serveur léger avec **FastAPI** (ou Flask) en Python.
-- [ ] Structurer le dossier d'assets pour stocker les morceaux graphiques (calques 2D, puis fichiers 3D STL).
-- [ ] Mettre en place des routes API pour communiquer les listes de pièces disponibles au site web.
-
-### Étape 3 : Interactivité et Temps Réel
-- [ ] Coder la logique en JavaScript pour que chaque clic sur la barre de gauche mette à jour instantanément le rendu à droite.
-- [ ] Gérer dynamiquement les couleurs et l'assemblage des calques.
-
-### Étape 4 : Passage à la 3D & Impression 3D
-- [ ] Intégrer un visualiseur 3D dans le navigateur (ex: Three.js).
-- [ ] Utiliser une bibliothèque Python (ex: Trimesh) côté serveur pour fusionner les pièces 3D sélectionnées lors du téléchargement.
+* **Système Multi-Univers :** Passez d'un masque de Démon (Oni/Tengu), à un Animatronique (FNAF), ou à un masque de Slasher (Horreur). Les formes et les accessoires s'adaptent instantanément.
+* **Texturisation 2D vers 3D :** Un outil d'import d'image intégré (remplaçant le besoin de scripts Python externes). Uploadez votre design 2D, et le maillage 3D l'enveloppera.
+* **Personnalisation Avancée :** Choix des accessoires, des yeux, de la bouche, et modification de toutes les couleurs. 
+* **Environnement Dynamique :** Le fond 3D s'adapte intelligemment (contraste) à la couleur de base choisie pour toujours mettre le masque en valeur.
+* **Sauvegarde Locale :** Quittez la page, revenez demain : votre configuration est sauvegardée dans le `localStorage` du navigateur.
+* **Export STL (Prêt à imprimer) :** Ajustez la taille globale, ajoutez ou retirez des accroches pour élastiques, et exportez votre modèle 3D au format `.stl` en un clic.
 
 ---
 
-## 🛠️ Stack technique envisagée
+## 🛠️ Stack technique
 
-* **Back-end :** Python (FastAPI / Flask)
-* **Front-end :** HTML5, CSS3 / Tailwind CSS, JavaScript (Vanilla)
-* **Affichage :** SVG / Canvas (pour la 2D) puis Three.js / WebGL (pour la 3D)
+* **Front-end :** HTML5, JavaScript (Vanilla ES6)
+* **Design :** Tailwind CSS (via CDN) pour un layout moderne et responsive.
+* **Rendu 3D :** Three.js (WebGL) avec `OrbitControls` et `STLExporter`.
 
 ---
 
-## ⚙️ Installation et lancement
+## ⚙️ Lancement rapide
 
-*(Les instructions d'installation détaillées seront ajoutées au fur et à mesure de l'avancée du code).*
+Aucune installation complexe n'est requise puisque le projet est "Serverless" (Front-end only).
+Toutefois, pour contourner les restrictions CORS de sécurité des navigateurs lors du chargement des modules 3D, il est conseillé de lancer un serveur web local basique.
+
+1. Ouvrez un terminal dans ce dossier.
+2. Lancez le serveur web intégré de Python :
+   ```bash
+   python -m http.server 8000
+   ```
+3. Ouvrez votre navigateur et allez sur : `http://localhost:8000`
+
+---
+
+## 🗺️ Fiche de route (Prochaines Étapes)
+
+- [ ] **Modèles 3D Externes :** Permettre de charger des fichiers `.glb` de haute résolution sculptés sur Blender au lieu de générer les géométries primitives.
+- [ ] **Découpage de Texture Avancé :** Coder un outil Canvas dans l'interface pour recadrer manuellement (Crop) la texture uploadée.
 
 ---
 
 ## 🤝 Contribution
 
-Les suggestions, idées de design ou contributions sont les bienvenues ! N'hésite pas à ouvrir une *Issue* ou à proposer une *Pull Request*.
+Les suggestions, idées de design ou contributions (particulièrement l'ajout de nouveaux modèles 3D pour de nouveaux univers) sont les bienvenues ! N'hésitez pas à proposer une *Pull Request*.
 
 ---
 

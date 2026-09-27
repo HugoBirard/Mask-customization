@@ -1,0 +1,6 @@
+{
+  "oeil_gauche": { "x": 50, "y": 150, "width": 80, "height": 50 },
+  "oeil_droit": { "x": 250, "y": 150, "width": 80, "height": 50 },
+  "bouche": { "x": 100, "y": 300, "width": 180, "height": 80 },
+  "corne_gauche": { "x": 20, "y": 10, "width": 60, "height": 120 }
+}

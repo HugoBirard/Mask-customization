@@ -1,15 +1,162 @@
-<!DOCTYPE html> <!-- Indique au navigateur qu'il s'agit de HTML5 -->
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8"> <!-- Gère les accents et caractères spéciaux -->
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mask-Customization</title> <!-- Le titre qui s'isole dans l'onglet du navigateur -->
+    <title>MaskForge - Créateur de Masques Multi-Univers</title>
+    <!-- Tailwind CSS pour un design moderne et responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js pour le rendu 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Contrôles orbitaux pour la caméra 3D -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Exportateur STL pour l'impression 3D -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    
+    <style>
+        html { scroll-behavior: smooth; }
+        #canvas-container { width: 100%; height: 100%; display: block; }
+        
+        /* Personnalisation fine de la barre de défilement */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-    <h1>
-        Mask-Customization
-    </h1>
+        /* Effet de transition pour le fond du canvas */
+        .bg-canvas-transition {
+            transition: background-color 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
 </head>
-<body>
-    <!-- Tout ton contenu visible (textes, images...) va ici ! -->
+<body class="bg-gray-100 font-sans text-gray-800 flex flex-col min-h-screen">
+
+    <!-- En-tête simple avec lien GitHub -->
+    <header class="bg-slate-800 text-white p-4 flex justify-between items-center shadow-md">
+        <div>
+            <h1 class="text-2xl font-bold text-blue-400">Projet Masque 3D</h1>
+            <p class="text-sm text-gray-300">Petit projet étudiant de personnalisation 3D</p>
+        </div>
+        <div class="flex items-center gap-4">
+            <a href="https://github.com/HugoBirard" target="_blank" class="text-gray-300 hover:text-white transition underline text-sm">
+                Mon profil GitHub (HugoBirard)
+            </a>
+            <div class="border-l border-slate-600 pl-4 flex gap-2">
+                <button id="btn-2d" class="px-3 py-1 bg-slate-600 hover:bg-slate-500 rounded text-sm transition">Vue Face</button>
+                <button id="btn-3d" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded text-sm transition">Vue 3D</button>
+                <button id="btn-export" class="px-3 py-1 bg-green-600 hover:bg-green-500 rounded text-sm font-bold shadow transition">Exporter STL</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Section du Créateur 3D -->
+    <section id="builder" class="flex-1 flex flex-col relative z-10">
+        
+        <!-- Interface du créateur -->
+        <div class="flex flex-1 overflow-hidden relative bg-gray-900">
+            
+            <!-- Panneau de Gauche (Plus simple) -->
+            <aside class="w-80 md:w-96 bg-white p-4 overflow-y-auto shadow-lg z-10 flex flex-col gap-4 border-r border-gray-200">
+                
+                <!-- Univers -->
+                <div class="bg-indigo-50/80 border border-indigo-200 p-4 rounded-xl shadow-sm">
+                    <h3 class="text-sm uppercase tracking-wider font-extrabold mb-2 text-indigo-900">Univers du Masque</h3>
+                    <select id="universe-select" class="w-full p-2 border border-indigo-300 rounded-lg bg-white text-indigo-800 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer transition-shadow">
+                        <option value="oni">Démon Japonais (Oni)</option>
+                        <option value="fnaf">Animatronique (FNAF)</option>
+                        <option value="slasher">Horreur Slasher (Jason)</option>
+                    </select>
+                </div>
+
+                <!-- Texture 2D -->
+                <div class="bg-emerald-50/80 border border-emerald-200 p-4 rounded-xl shadow-sm">
+                    <h3 class="text-sm uppercase tracking-wider font-extrabold mb-2 text-emerald-900">Texture Image 2D</h3>
+                    
+                    <label class="block text-xs font-bold text-emerald-800 mb-1">1. Image du Masque (PNG/JPG)</label>
+                    <input type="file" id="texture-upload" accept="image/png, image/jpeg" class="w-full text-sm text-gray-500 file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-700 hover:file:bg-emerald-200 cursor-pointer transition-colors mb-3">
+                    
+                    <label class="block text-xs font-bold text-emerald-800 mb-1">2. Fichier de Découpe (JSON)</label>
+                    <input type="file" id="config-upload" accept="application/json" class="w-full text-sm text-gray-500 file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-700 hover:file:bg-emerald-200 cursor-pointer transition-colors">
+                    
+                    <p class="text-xs text-emerald-700 mt-2">Le site utilisera votre JSON pour découper l'image exactement comme le script Python !</p>
+                </div>
+
+                <!-- Imprimabilité -->
+                <div class="px-2">
+                    <h3 class="text-xs uppercase tracking-wider font-bold mb-3 border-b pb-2 text-gray-400">Structure & Impression</h3>
+                    <div class="mb-4">
+                        <label class="text-sm font-semibold text-gray-700 block mb-2">Taille Globale</label>
+                        <input type="range" id="size-slider" min="0.7" max="1.3" step="0.1" value="1" class="w-full accent-indigo-600">
+                    </div>
+                    <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors cursor-pointer" onclick="document.getElementById('toggle-straps').click()">
+                        <input type="checkbox" id="toggle-straps" class="w-4 h-4 cursor-pointer accent-indigo-600" checked>
+                        <label class="text-sm font-semibold text-gray-700 cursor-pointer">Générer les accroches d'élastique</label>
+                    </div>
+                </div>
+
+                <!-- Traits du Visage (Reordonnés) -->
+                <div class="px-2 flex flex-col gap-5">
+                    <h3 class="text-xs uppercase tracking-wider font-bold border-b pb-2 text-gray-400">Traits du Visage</h3>
+                    
+                    <!-- Accessoires Haut -->
+                    <div>
+                        <h4 id="label-top" class="text-sm font-bold mb-2 text-gray-800">Cornes / Oreilles</h4>
+                        <div class="flex flex-col gap-2">
+                            <select class="part-select w-full p-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 font-medium focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 cursor-pointer transition-shadow" data-type="top_accessory"></select>
+                            <div class="flex items-center gap-3">
+                                <input type="color" class="color-picker cursor-pointer w-6 h-6 rounded border-0" data-target="top_accessory" value="#ff0000">
+                                <span class="text-xs font-medium text-gray-500">Couleur Accessoire</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Yeux -->
+                    <div>
+                        <h4 class="text-sm font-bold mb-2 text-gray-800">Yeux</h4>
+                        <div class="flex flex-col gap-2">
+                            <select class="part-select w-full p-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 font-medium focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 cursor-pointer transition-shadow" data-type="eyes"></select>
+                            <div class="flex items-center gap-3">
+                                <input type="color" class="color-picker cursor-pointer w-6 h-6 rounded border-0" data-target="eyes" value="#ffff00">
+                                <span class="text-xs font-medium text-gray-500">Couleur Yeux</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bouche / Museau -->
+                    <div>
+                        <h4 id="label-mouth" class="text-sm font-bold mb-2 text-gray-800">Bouche / Museau</h4>
+                        <div class="flex flex-col gap-2">
+                            <select class="part-select w-full p-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 font-medium focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 cursor-pointer transition-shadow" data-type="mouth"></select>
+                            <div class="flex items-center gap-3">
+                                <input type="color" class="color-picker cursor-pointer w-6 h-6 rounded border-0" data-target="mouth" value="#ffffff">
+                                <span class="text-xs font-medium text-gray-500">Couleur Bouche</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Base du Masque (Déplacée en bas) -->
+                <div class="px-2 mt-2">
+                    <h3 class="text-xs uppercase tracking-wider font-bold mb-3 border-b pb-2 text-gray-400">Fondation</h3>
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <h4 class="text-sm font-bold mb-3 text-gray-800">Base du Masque</h4>
+                        <div class="flex items-center gap-4">
+                            <input type="color" class="color-picker cursor-pointer w-10 h-10 rounded-lg border-2 border-white shadow-sm" data-target="base" value="#cc2222">
+                            <span class="text-sm font-medium text-gray-600">Couleur Principale<br><span class="text-xs text-gray-400 font-normal">(Change le fond 3D)</span></span>
+                        </div>
+                    </div>
+                </div>
+                
+            </aside>
+
+            <!-- Canvas 3D (Arrière-plan dynamique) -->
+            <main class="flex-1 absolute inset-0 z-0 bg-canvas-transition" id="canvas-container" style="background-color: #111827;"></main>
+        </div>
+    </section>
+
+    <!-- Canvas caché pour script image -->
+    <canvas id="hidden-canvas" style="display:none;"></canvas>
+
+    <script src="js/main.js"></script>
 </body>
 </html>
