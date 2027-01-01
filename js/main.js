@@ -2,8 +2,8 @@
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(container.clientWidth, container.clientHeight);
-renderer.shadowMap.enabled = true;
 container.appendChild(renderer.domElement);
 
 // Caméra 3D (Perspective)
@@ -32,7 +32,6 @@ const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
 scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
 dirLight.position.set(5, 10, 7);
-dirLight.castShadow = true;
 scene.add(dirLight);
 
 // Matériaux (DoubleSide pour l'intérieur du masque)
@@ -228,6 +227,7 @@ function loadUniverse(univ, savedConfig = null) {
     });
 
     saveState();
+    requestRender();
 }
 
 function updateColor(target, hex) {
@@ -247,10 +247,13 @@ function updateColor(target, hex) {
         }
     }
     saveState();
+    requestRender();
 }
 
-// --- Sauvegarde Locale ---
-function saveState() {
+// --- Sauvegarde Locale (debouncée 250ms pour éviter les écritures 60 Hz) ---
+let saveStateTimer = null;
+
+function saveStateImmediate() {
     const state = {
         universe: currentUniverse,
         colors: {
@@ -267,6 +270,22 @@ function saveState() {
     };
     localStorage.setItem('maskForgeConfig', JSON.stringify(state));
 }
+
+function saveState() {
+    if (saveStateTimer !== null) clearTimeout(saveStateTimer);
+    saveStateTimer = setTimeout(() => {
+        saveStateTimer = null;
+        saveStateImmediate();
+    }, 250);
+}
+
+window.addEventListener('beforeunload', () => {
+    if (saveStateTimer !== null) {
+        clearTimeout(saveStateTimer);
+        saveStateTimer = null;
+        saveStateImmediate();
+    }
+});
 
 function loadState() {
     const saved = localStorage.getItem('maskForgeConfig');
@@ -296,6 +315,7 @@ document.querySelectorAll('.part-select').forEach(select => {
         Object.keys(parts[type]).forEach(key => { if(parts[type][key]) parts[type][key].visible = false; });
         if(val !== 'none' && parts[type][val]) parts[type][val].visible = true;
         saveState();
+        requestRender();
     });
 });
 
@@ -315,6 +335,7 @@ btn2d.addEventListener('click', () => {
     currentCamera.lookAt(0,0,0);
     btn2d.classList.replace('bg-slate-700', 'bg-blue-600');
     btn3d.classList.replace('bg-blue-600', 'bg-slate-700');
+    requestRender();
 });
 
 btn3d.addEventListener('click', () => {
@@ -323,6 +344,7 @@ btn3d.addEventListener('click', () => {
     controls.enableRotate = true;
     btn3d.classList.replace('bg-slate-700', 'bg-blue-600');
     btn2d.classList.replace('bg-blue-600', 'bg-slate-700');
+    requestRender();
 });
 
 let uploadedConfig = null;
@@ -352,32 +374,43 @@ document.getElementById('texture-upload').addEventListener('change', (e) => {
         reader.onload = function(event) {
             const img = new Image();
             img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                
+                const MAX_TEX_DIM = 1024;
+
                 const processCrop = (category, sx, sy, sw, sh, posY) => {
-                    // Découpe manuelle via Canvas (comme le script Python)
-                    canvas.width = sw;
-                    canvas.height = sh;
-                    ctx.clearRect(0, 0, sw, sh);
-                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-                    
-                    const tex = new THREE.Texture(canvas);
+                    if (!sw || !sh || sw <= 0 || sh <= 0) return;
+
+                    // Canvas dédié par découpe, redimensionné à max 1024px sur le plus grand côté
+                    const scale = Math.min(1, MAX_TEX_DIM / Math.max(sw, sh));
+                    const dstW = Math.max(1, Math.round(sw * scale));
+                    const dstH = Math.max(1, Math.round(sh * scale));
+                    const cropCanvas = document.createElement('canvas');
+                    cropCanvas.width = dstW;
+                    cropCanvas.height = dstH;
+                    const cropCtx = cropCanvas.getContext('2d');
+                    cropCtx.drawImage(img, sx, sy, sw, sh, 0, 0, dstW, dstH);
+
+                    const tex = new THREE.Texture(cropCanvas);
                     tex.needsUpdate = true;
-                    
+
                     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
                     const geo = new THREE.PlaneGeometry(3, 3 * (sh / sw));
                     const mesh = new THREE.Mesh(geo, mat);
                     mesh.position.set(0, posY, 1.05); // Collé juste devant la base (qui est à Z=1.0)
-                    
-                    // Nettoyer l'ancienne découpe si elle existe
-                    if(parts[category].custom_2d) {
-                        maskGroup.remove(parts[category].custom_2d);
+
+                    // Libérer proprement la géométrie, la texture GPU et le matériau de l'ancienne découpe
+                    const old = parts[category].custom_2d;
+                    if (old) {
+                        maskGroup.remove(old);
+                        if (old.geometry) old.geometry.dispose();
+                        if (old.material) {
+                            if (old.material.map) old.material.map.dispose();
+                            old.material.dispose();
+                        }
                     }
                     parts[category].custom_2d = mesh;
                     mesh.visible = true;
                     maskGroup.add(mesh);
-                    
+
                     // Ajouter l'option dans le select si elle n'existe pas
                     const select = document.querySelector(`select[data-type="${category}"]`);
                     let exists = Array.from(select.options).some(opt => opt.value === 'custom_2d');
@@ -388,7 +421,7 @@ document.getElementById('texture-upload').addEventListener('change', (e) => {
                         select.appendChild(opt);
                     }
                     select.value = 'custom_2d';
-                    
+
                     // Cacher les autres modèles
                     Object.keys(parts[category]).forEach(key => {
                         if(key !== 'custom_2d' && parts[category][key]) parts[category][key].visible = false;
@@ -414,6 +447,7 @@ document.getElementById('texture-upload').addEventListener('change', (e) => {
                 }
                 
                 saveState();
+                requestRender();
             };
             img.src = event.target.result;
         }
@@ -424,10 +458,12 @@ document.getElementById('texture-upload').addEventListener('change', (e) => {
 document.getElementById('size-slider').addEventListener('input', (e) => {
     const scale = parseFloat(e.target.value);
     maskGroup.scale.set(scale, scale, scale);
+    requestRender();
 });
 
 document.getElementById('toggle-straps').addEventListener('change', (e) => {
     parts.straps.visible = e.target.checked;
+    requestRender();
 });
 
 document.getElementById('btn-export').addEventListener('click', () => {
@@ -441,29 +477,84 @@ document.getElementById('btn-export').addEventListener('click', () => {
     URL.revokeObjectURL(url);
 });
 
+// --- Rendu à la demande (0 FPS / 0% GPU au repos, amortissement fluide actif) ---
+let renderFrameId = null;
+let isUpdatingControls = false;
+const prevCamPos = new THREE.Vector3();
+const prevCamQuat = new THREE.Quaternion();
+const prevTarget = new THREE.Vector3();
+
+function renderLoop() {
+    renderFrameId = null;
+    if (document.hidden) return;
+
+    prevCamPos.copy(currentCamera.position);
+    prevCamQuat.copy(currentCamera.quaternion);
+    prevTarget.copy(controls.target);
+    const prevZoom = currentCamera.zoom;
+
+    isUpdatingControls = true;
+    controls.update();
+    isUpdatingControls = false;
+
+    renderer.render(scene, currentCamera);
+
+    const moved =
+        prevCamPos.distanceTo(currentCamera.position) > 1e-5 ||
+        prevTarget.distanceTo(controls.target) > 1e-5 ||
+        Math.abs(currentCamera.zoom - prevZoom) > 1e-5 ||
+        (1 - Math.abs(prevCamQuat.dot(currentCamera.quaternion))) > 1e-7;
+
+    if (moved) {
+        requestRender();
+    }
+}
+
+function requestRender() {
+    if (document.hidden || isUpdatingControls) return;
+    if (renderFrameId === null) {
+        renderFrameId = requestAnimationFrame(renderLoop);
+    }
+}
+
+controls.addEventListener('change', requestRender);
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        if (renderFrameId !== null) {
+            cancelAnimationFrame(renderFrameId);
+            renderFrameId = null;
+        }
+    } else {
+        requestRender();
+    }
+});
+
 // Démarrage
 loadState();
+requestRender();
 
-function animate() {
-    requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, currentCamera);
-}
-animate();
-
+let resizeFrameId = null;
 window.addEventListener('resize', () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    const asp = width / height;
-    
-    camera.aspect = asp;
-    camera.updateProjectionMatrix();
-    
-    orthoCamera.left = frustumSize * asp / -2;
-    orthoCamera.right = frustumSize * asp / 2;
-    orthoCamera.top = frustumSize / 2;
-    orthoCamera.bottom = frustumSize / -2;
-    orthoCamera.updateProjectionMatrix();
+    if (resizeFrameId !== null) return;
+    resizeFrameId = requestAnimationFrame(() => {
+        resizeFrameId = null;
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        if (!width || !height) return;
+        const asp = width / height;
 
-    renderer.setSize(width, height);
+        camera.aspect = asp;
+        camera.updateProjectionMatrix();
+
+        orthoCamera.left = frustumSize * asp / -2;
+        orthoCamera.right = frustumSize * asp / 2;
+        orthoCamera.top = frustumSize / 2;
+        orthoCamera.bottom = frustumSize / -2;
+        orthoCamera.updateProjectionMatrix();
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height);
+        requestRender();
+    });
 });
